@@ -11,7 +11,14 @@ Está hecha con HTML, CSS y JavaScript puro, sin Node.js ni paso de compilación
    - Foto del plano impreso, enderezada arrastrando las 4 esquinas.
    - Imagen guardada en el dispositivo.
    - PDF (un DWG se imprime antes a PDF desde AutoCAD).
-   - Croquis a mano alzada.
+   - Croquis de levantamiento en el sitio, sobre cuadrícula:
+     - **Muro:** líneas rectas que se ajustan a la cuadrícula y a los extremos cercanos.
+     - **Cota:** se arrastra entre dos puntos y se escribe la medida.
+     - **Eje:** burbuja con su nombre y, si se arrastra, la línea del eje. Sugiere el siguiente nombre (A → B, 1 → 2).
+     - Lápiz, texto y borrador.
+     - Dos dedos para acercar y mover la hoja; con lápiz óptico, un dedo mueve la hoja.
+
+     El croquis se puede reabrir con **✎ Editar** para seguir dibujando; los hallazgos ya ubicados no se mueven.
 3. **＋ Hallazgo → tocar el plano.** Se abre la ficha con:
    - Fotos (cámara o galería).
    - Nivel y ejes.

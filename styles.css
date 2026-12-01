@@ -160,6 +160,7 @@ button.tarjeta:hover { border-color: #aeb5bd; }
 .planos-barra { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #fff; border-bottom: 1px solid var(--borde); flex: none; }
 .chips-planos { flex: 1; display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .chips-planos::-webkit-scrollbar { display: none; }
+.chips-planos .btn { flex: none; white-space: nowrap; }
 .zona-plano { position: relative; flex: 1; min-height: 0; background: #dfe3e8; }
 .zona-plano.modo-ubicar .visor { cursor: crosshair; outline: 3px solid var(--acento); outline-offset: -3px; }
 
@@ -268,7 +269,14 @@ button.tarjeta:hover { border-color: #aeb5bd; }
 .ed-ayuda { margin: 0; padding: 8px 14px; color: #cfd4da; font-size: 13px; background: #24272b; }
 .ed-escena { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; }
 .ed-lienzo { position: absolute; display: block; background: #fff; box-shadow: 0 2px 16px rgba(0, 0, 0, .5); }
-.croquis .ed-lienzo { touch-action: none; cursor: crosshair; }
+.croquis { cursor: crosshair; }
+.croquis[data-herr=mover] { cursor: grab; }
+.cq-hoja { position: absolute; transform-origin: 0 0; }
+.cq-lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #fff; box-shadow: 0 2px 16px rgba(0, 0, 0, .5); }
+.cq-pines { position: absolute; inset: 0; pointer-events: none; }
+.cq-pines .pin { opacity: .8; cursor: default; }
+.cq-zoom { position: absolute; right: 10px; bottom: 10px; z-index: 2; display: flex; flex-direction: column; gap: 6px; }
+.cq-zoom button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--borde); background: #fff; color: var(--negro); font: 700 20px/1 system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); cursor: pointer; }
 .ed-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
 .ed-svg polygon { fill: rgba(232, 119, 46, .12); stroke: var(--acento); stroke-width: 2.5; }
 .ed-esquina {
@@ -278,6 +286,7 @@ button.tarjeta:hover { border-color: #aeb5bd; }
 .ed-esquina::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--acento); }
 .ed-pie { background: #fff; padding: 10px 12px calc(10px + var(--seguro-abajo)); border-top: 1px solid var(--borde); }
 .ed-pie label { margin-bottom: 8px; }
+.ed-pie .fila2 { grid-template-columns: 1fr 1fr; }
 .ed-herr { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .ed-acciones { display: flex; justify-content: flex-end; gap: 8px; }
 .segmentado { display: inline-flex; border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; }

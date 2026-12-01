@@ -452,6 +452,7 @@ function construirVisita() {
   $('#vacio-plano').addEventListener('click', e => { const b = e.target.closest('[data-nuevo-plano]'); if (b) nuevoPlano(b.dataset.nuevoPlano); });
   $('#chips-planos').addEventListener('click', e => {
     if (e.target.closest('#b-plano-opc')) { opcionesPlano(); return; }
+    if (e.target.closest('#b-plano-editar')) { editarCroquis(planoActual()); return; }
     const c = e.target.closest('[data-plano]');
     if (c) { E.planoSel = c.dataset.plano; pintarChipsPlanos(); pintarPlano(); }
   });
@@ -508,6 +509,7 @@ function pintarChipsPlanos() {
   if (!ps.find(x => x.id === E.planoSel)) E.planoSel = ps[0]?.id || null;
   $('#chips-planos').innerHTML = ps.map((pl, i) =>
     `<button class="chip ${pl.id === E.planoSel ? 'activo' : ''}" data-plano="${pl.id}">P${i + 1} · ${esc(pl.nombre || 'Plano')}${pl.nivel ? ` <small>${esc(pl.nivel)}</small>` : ''}</button>`).join('')
+    + (planoActual()?.croquis ? `<button class="btn chico" id="b-plano-editar">✎ Editar</button>` : '')
     + (E.planoSel ? `<button class="btn-icono chico" id="b-plano-opc" aria-label="Opciones del plano">⋯</button>` : '');
   $('#chips-planos .chip.activo')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
@@ -575,7 +577,7 @@ async function menuNuevoPlano() {
       { texto: '📷 Foto del plano', detalle: 'Fotografía el plano impreso y endereza la perspectiva', valor: 'foto' },
       { texto: '🖼 Imagen guardada', detalle: 'Una foto o captura que ya está en el dispositivo', valor: 'imagen' },
       { texto: '📄 PDF', detalle: 'Para DWG, imprímelo primero a PDF desde AutoCAD', valor: 'pdf' },
-      { texto: '✎ Croquis', detalle: 'Dibujo a mano alzada sobre cuadrícula', valor: 'croquis' }
+      { texto: '✎ Croquis', detalle: 'Levantamiento en el sitio: muros, cotas, ejes y texto sobre cuadrícula', valor: 'croquis' }
     ]
   });
   if (v) nuevoPlano(v);
@@ -626,29 +628,55 @@ async function nuevoPlano(origen) {
   if (r) await guardarPlano(r, origen);
 }
 
-async function guardarPlano({ canvas, nombre, nivel }, origen) {
-  const fin = ocupado('Guardando plano…');
+// reemplaza: plano anterior cuando se edita un croquis. Se guarda como plano nuevo (imagen nueva, sin
+// mezclarse con la anterior en la nube ni en otros dispositivos), con el mismo orden, y sus hallazgos se pasan a él.
+async function guardarPlano({ canvas, nombre, nivel, croquis }, origen, reemplaza = null) {
+  const fin = ocupado(reemplaza ? 'Guardando croquis…' : 'Guardando plano…');
   try {
     const c = Math.max(canvas.width, canvas.height) > LADO_PLANO ? escalar(canvas, canvas.width, canvas.height, LADO_PLANO) : canvas;
     const tipo = origen === 'croquis' ? 'image/png' : 'image/jpeg';
     const blob = await aBlob(c, tipo, 0.9);
+    // Los trazos se guardan para poder seguir dibujando (Firestore admite hasta 1 MB por documento)
+    const trazos = croquis ? JSON.stringify(croquis) : '';
+    const conTrazos = trazos && trazos.length < 650000;
     const id = nuevoId();
     nube.guardar('planos', id, {
       visitaId: E.ruta.v, proyectoId: E.ruta.p, nombre: nombre || 'Plano', nivel: nivel || '', origen,
       ancho: c.width, alto: c.height, vista: dataUrl(c, LADO_VISTA, 0.7),
-      creadoEn: Date.now(), autor: E.usuario.email,
+      creadoEn: reemplaza?.creadoEn || Date.now(), autor: reemplaza?.autor || E.usuario.email,
+      ...(reemplaza ? { editadoEn: Date.now(), editadoPor: E.usuario.email } : {}),
+      ...(conTrazos ? { croquis: trazos } : {}),
       archivo: { tipo, bytes: blob.size, subido: nube.modo === 'local' }
     });
     await nube.guardarArchivo({ id, col: 'planos', visitaId: E.ruta.v, blob });
+    if (reemplaza) {
+      E.hallazgos.filter(h => h.planoId === reemplaza.id).forEach(h => nube.guardar('hallazgos', h.id, { planoId: id }));
+      await nube.borrarConArchivo('planos', reemplaza);
+    }
     E.planoSel = id;
     mostrarTab('plano');
     pintarChipsPlanos();
     pintarPlano();
-    toast('Plano guardado. Toca “＋ Hallazgo” y luego el punto del plano.');
+    if (trazos && !conTrazos) toast('El croquis es muy grande para volver a editarlo; quedó guardado como imagen.', { tipo: 'error', ms: 7000 });
+    else toast(reemplaza ? 'Croquis actualizado.' : 'Plano guardado. Toca “＋ Hallazgo” y luego el punto del plano.');
   } catch (e) {
     console.error(e);
     toast('No se pudo guardar el plano: ' + e.message, { tipo: 'error' });
   } finally { fin(); }
+}
+
+async function editarCroquis(pl) {
+  if (!pl?.croquis) return;
+  let datos;
+  try { datos = JSON.parse(pl.croquis); } catch { toast('No se pudo abrir el croquis', { tipo: 'error' }); return; }
+  const n = numeros();
+  const pines = hallazgosActivos().filter(h => h.planoId === pl.id && h.x != null)
+    .map(h => ({ x: h.x, y: h.y, texto: String(n.get(h.id)), color: C.colorSeveridad(h.severidad) }));
+  const r = await editorCroquis({ datos, pines, niveles: nivelesUsados(), nombre: pl.nombre, nivel: pl.nivel, textoGuardar: 'Guardar cambios' });
+  if (!r) return;
+  // Datos más recientes del plano (por si le cambiaron el nombre mientras se dibujaba)
+  const actual = E.planos.find(p => p.id === pl.id) || pl;
+  await guardarPlano(r, 'croquis', actual);
 }
 
 async function opcionesPlano() {
@@ -658,11 +686,13 @@ async function opcionesPlano() {
   const v = await elegir({
     titulo: pl.nombre || 'Plano',
     opciones: [
+      ...(pl.croquis ? [{ texto: '✎ Seguir dibujando el croquis', valor: 'croquis' }] : []),
       { texto: 'Cambiar nombre o nivel', valor: 'editar' },
       { texto: 'Eliminar plano', detalle: enPlano.length ? `Sus ${enPlano.length} hallazgo(s) quedarán sin ubicar` : '', valor: 'eliminar', clase: 'peligro' }
     ]
   });
-  if (v === 'editar') {
+  if (v === 'croquis') editarCroquis(pl);
+  else if (v === 'editar') {
     const r = await dialogo({
       titulo: 'Plano',
       html: `<label>Nombre<input name="nombre" maxlength="60" value="${esc(pl.nombre)}"></label>
